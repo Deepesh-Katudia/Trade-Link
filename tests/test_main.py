@@ -1,0 +1,90 @@
+import pytest
+from unittest.mock import patch, MagicMock, call
+from modules.models import TriggerEmail, ImportData, ExportData, ParseError
+
+
+def _make_import_email():
+    return TriggerEmail(
+        id="msg1", email_type="IMPORT",
+        body="MAWB: 16011237763", attachments=[],
+        sender="hk.djimport@brinks.com", subject="BOM Import",
+    )
+
+
+def _make_export_email():
+    return TriggerEmail(
+        id="msg2", email_type="EXPORT",
+        body="", attachments=["awb_doc.pdf", "invoice_doc.pdf"],
+        sender="exports@brinks.com", subject="USA export June",
+    )
+
+
+def _import_data():
+    return ImportData(
+        flight_number="CX660", arrival_date="2026-06-19",
+        mawb="160-11237763", hawb="99014671116",
+        packages=1, quantity_grm=4330, cif_value_hkd=54058.45, ref_number="",
+    )
+
+
+def _export_data():
+    return ExportData(
+        mawb="724-88029675", hawb="34053672696",
+        flight_number="LX139", departure_date="2026-06-20",
+        fob_value_hkd=78234.00, packages="15 PK",
+        customer_ref="DW-INV013", quantity_ctm=42.73,
+    )
+
+
+@patch.dict("os.environ", {
+    "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
+    "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
+    "TWILIO_ACCOUNT_SID": "ACfake", "TWILIO_AUTH_TOKEN": "token",
+    "TWILIO_WHATSAPP_FROM": "whatsapp:+1", "TWILIO_WHATSAPP_TO": "whatsapp:+852",
+    "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
+    "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
+    "POLL_INTERVAL_MINUTES": "15",
+})
+def test_poll_gmail_processes_import_email_and_labels_on_success():
+    with patch("main.GmailMonitor") as MockMonitor, \
+         patch("main.import_parser.parse", return_value=_import_data()), \
+         patch("main.tradelink_bot.process_import", return_value=("UDR001", "ZI/IMP/13/26-27")), \
+         patch("main.notifier.send_success"), \
+         patch("main.utils.log_csv"), \
+         patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
+
+        mock_monitor = MagicMock()
+        MockMonitor.return_value = mock_monitor
+        mock_monitor.get_trigger_emails.return_value = [_make_import_email()]
+
+        from main import poll_gmail
+        poll_gmail()
+
+        mock_monitor.label_processed.assert_called_once_with("msg1")
+
+
+@patch.dict("os.environ", {
+    "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
+    "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
+    "TWILIO_ACCOUNT_SID": "ACfake", "TWILIO_AUTH_TOKEN": "token",
+    "TWILIO_WHATSAPP_FROM": "whatsapp:+1", "TWILIO_WHATSAPP_TO": "whatsapp:+852",
+    "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
+    "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
+    "POLL_INTERVAL_MINUTES": "15",
+})
+def test_poll_gmail_labels_email_on_parse_error():
+    with patch("main.GmailMonitor") as MockMonitor, \
+         patch("main.import_parser.parse", side_effect=ParseError("mawb")), \
+         patch("main.notifier.send_error") as mock_err, \
+         patch("main.utils.log_csv"), \
+         patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
+
+        mock_monitor = MagicMock()
+        MockMonitor.return_value = mock_monitor
+        mock_monitor.get_trigger_emails.return_value = [_make_import_email()]
+
+        from main import poll_gmail
+        poll_gmail()
+
+        mock_monitor.label_failed.assert_called_once_with("msg1")
+        mock_err.assert_called_once()
