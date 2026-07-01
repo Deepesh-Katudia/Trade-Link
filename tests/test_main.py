@@ -88,3 +88,61 @@ def test_poll_gmail_labels_email_on_parse_error():
 
         mock_monitor.label_failed.assert_called_once_with("msg1")
         mock_err.assert_called_once()
+
+
+@patch.dict("os.environ", {
+    "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
+    "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
+    "TWILIO_ACCOUNT_SID": "ACfake", "TWILIO_AUTH_TOKEN": "token",
+    "TWILIO_WHATSAPP_FROM": "whatsapp:+1", "TWILIO_WHATSAPP_TO": "whatsapp:+852",
+    "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
+    "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
+    "POLL_INTERVAL_MINUTES": "15",
+})
+def test_poll_gmail_processes_export_email_and_labels_on_success():
+    with patch("main.GmailMonitor") as MockMonitor, \
+         patch("main.export_parser.parse", return_value=_export_data()), \
+         patch("main.tradelink_bot.process_export", return_value="UDR002"), \
+         patch("main.notifier.send_success"), \
+         patch("main.utils.log_csv"), \
+         patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
+
+        mock_monitor = MagicMock()
+        MockMonitor.return_value = mock_monitor
+        mock_monitor.get_trigger_emails.return_value = [_make_export_email()]
+
+        from main import poll_gmail
+        poll_gmail()
+
+        mock_monitor.label_processed.assert_called_once_with("msg2")
+
+
+@patch.dict("os.environ", {
+    "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
+    "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
+    "TWILIO_ACCOUNT_SID": "ACfake", "TWILIO_AUTH_TOKEN": "token",
+    "TWILIO_WHATSAPP_FROM": "whatsapp:+1", "TWILIO_WHATSAPP_TO": "whatsapp:+852",
+    "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
+    "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
+    "POLL_INTERVAL_MINUTES": "15",
+})
+def test_poll_gmail_labels_export_email_failed_on_missing_attachment():
+    with patch("main.GmailMonitor") as MockMonitor, \
+         patch("main.notifier.send_error") as mock_err, \
+         patch("main.utils.log_csv"), \
+         patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
+
+        mock_monitor = MagicMock()
+        MockMonitor.return_value = mock_monitor
+        export_email = TriggerEmail(
+            id="msg3", email_type="EXPORT",
+            body="", attachments=["only_one.pdf"],
+            sender="exports@brinks.com", subject="USA export June",
+        )
+        mock_monitor.get_trigger_emails.return_value = [export_email]
+
+        from main import poll_gmail
+        poll_gmail()
+
+        mock_monitor.label_failed.assert_called_once_with("msg3")
+        mock_err.assert_called_once()

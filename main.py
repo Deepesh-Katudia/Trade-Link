@@ -27,6 +27,15 @@ def _env(key: str) -> str:
     return val
 
 
+def _safe_call(description: str, email_id: str, func, *args, **kwargs) -> None:
+    """Run a best-effort side-effect call, swallowing any exception so the
+    per-email cleanup/notification path can never crash the poll cycle."""
+    try:
+        func(*args, **kwargs)
+    except Exception as exc:
+        log.error(f"Failed to {description} for email {email_id}: {exc}")
+
+
 def poll_gmail() -> None:
     log.info("Polling Gmail for trigger emails...")
     monitor = GmailMonitor(
@@ -99,17 +108,18 @@ def poll_gmail() -> None:
         except Exception as exc:
             error_msg = str(exc)
             log.error(f"Failed {email.email_type} email {email.id}: {exc}")
-            notifier.send_error(
+            _safe_call(
+                "send error notification", email.id, notifier.send_error,
                 **twilio_cfg, email_type=email.email_type,
                 reason=error_msg, sender=email.sender,
             )
 
         finally:
             if success:
-                monitor.label_processed(email.id)
+                _safe_call("label email processed", email.id, monitor.label_processed, email.id)
             else:
-                monitor.label_failed(email.id)
-            utils.log_csv(LOG_PATH, {
+                _safe_call("label email failed", email.id, monitor.label_failed, email.id)
+            _safe_call("log CSV row", email.id, utils.log_csv, LOG_PATH, {
                 "timestamp":     utils.hkt_now(),
                 "type":          email.email_type,
                 "status":        "SUCCESS" if success else "ERROR",
@@ -121,7 +131,7 @@ def poll_gmail() -> None:
                 "error_message": error_msg,
             })
             for path in email.attachments:
-                Path(path).unlink(missing_ok=True)
+                _safe_call("delete attachment", email.id, Path(path).unlink, missing_ok=True)
 
 
 if __name__ == "__main__":
