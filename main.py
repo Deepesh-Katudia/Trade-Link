@@ -8,10 +8,11 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from modules.gmail_monitor import GmailMonitor
 from modules import import_parser, export_parser, tradelink_bot, notifier, utils
 
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
-Path("logs").mkdir(exist_ok=True)
-LOG_PATH = Path("logs/submissions.csv")
+(BASE_DIR / "logs").mkdir(exist_ok=True)
+LOG_PATH = BASE_DIR / "logs" / "submissions.csv"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -87,11 +88,11 @@ def poll_gmail() -> None:
                         f"Expected 2 PDF attachments, got {len(email.attachments)}"
                     )
                 awb_pdf = next(
-                    (p for p in email.attachments if "awb" in p.lower()),
+                    (p for p in email.attachments if Path(p).name.startswith("awb_")),
                     email.attachments[0],
                 )
                 inv_pdf = next(
-                    (p for p in email.attachments if "invoice" in p.lower()),
+                    (p for p in email.attachments if Path(p).name.startswith("invoice_")),
                     email.attachments[1],
                 )
                 data = export_parser.parse(awb_pdf, inv_pdf, usd_to_hkd=usd_to_hkd)

@@ -227,6 +227,77 @@ def test_awb_attachment_prefixed_awb(monitor):
     assert len(awb_paths) == 1
 
 
+NESTED_MULTIPART_EXPORT_MSG = {
+    "id": "export_id",
+    "payload": {
+        "headers": [
+            {"name": "From", "value": "sender@example.com"},
+            {"name": "Subject", "value": "USA export documents"},
+        ],
+        "mimeType": "multipart/mixed",
+        "body": {},
+        "parts": [
+            {
+                # Nested multipart/alternative container — no mimeType match at
+                # this level, plain text is one level deeper.
+                "mimeType": "multipart/alternative",
+                "body": {},
+                "parts": [
+                    {
+                        "mimeType": "text/plain",
+                        "filename": "",
+                        "body": {"data": _b64("Nested export email body")},
+                    },
+                    {
+                        "mimeType": "text/html",
+                        "filename": "",
+                        "body": {"data": _b64("<p>Nested export email body</p>")},
+                    },
+                ],
+            },
+            {
+                "mimeType": "application/pdf",
+                "filename": "AWB_doc.pdf",
+                "body": {"attachmentId": "attach_awb"},
+            },
+            {
+                "mimeType": "application/pdf",
+                "filename": "Invoice_DW013.pdf",
+                "body": {"attachmentId": "attach_inv"},
+            },
+        ],
+    }
+}
+
+
+def test_extract_body_recurses_into_nested_multipart(monitor):
+    body = monitor._extract_body(NESTED_MULTIPART_EXPORT_MSG)
+    assert body == "Nested export email body"
+
+
+def test_get_trigger_emails_finds_body_in_nested_multipart(monitor):
+    monitor._service.users().messages().list.side_effect = None
+    import_list_mock = MagicMock()
+    import_list_mock.execute.return_value = {"messages": []}
+    export_list_mock = MagicMock()
+    export_list_mock.execute.return_value = {"messages": [{"id": "export_id"}]}
+    monitor._service.users().messages().list.side_effect = [import_list_mock, export_list_mock]
+
+    monitor._service.users().messages().get.side_effect = None
+    get_mock = MagicMock()
+    get_mock.execute.return_value = NESTED_MULTIPART_EXPORT_MSG
+    monitor._service.users().messages().get.return_value = get_mock
+
+    attach_mock = MagicMock()
+    attach_mock.execute.return_value = {
+        "data": base64.urlsafe_b64encode(b"%PDF-stub").decode()
+    }
+    monitor._service.users().messages().attachments().get.return_value = attach_mock
+
+    emails = monitor.get_trigger_emails()
+    assert emails[0].body == "Nested export email body"
+
+
 def test_label_processed_adds_label(monitor):
     monitor.label_processed("some_email_id")
     monitor._service.users().messages().modify.assert_called_once_with(

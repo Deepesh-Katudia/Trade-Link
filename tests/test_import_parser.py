@@ -42,6 +42,15 @@ def test_parse_converts_kg_to_grams():
     assert result.quantity_grm == 4330
 
 
+def test_parse_rounds_kg_to_grams_instead_of_truncating():
+    # 4.3305 KG * 1000 = 4330.4999999999995 due to float imprecision —
+    # truncation (int()) would wrongly give 4330; rounding gives the correct 4330.
+    # Use a value where truncation vs rounding clearly diverge: 1.0009 KG -> 1000.9 -> round to 1001.
+    email = SAMPLE_EMAIL.replace("4.33 KG", "1.0009 KG")
+    result = parse(email, usd_to_hkd=7.77)
+    assert result.quantity_grm == 1001
+
+
 def test_parse_converts_usd_to_hkd():
     result = parse(SAMPLE_EMAIL, usd_to_hkd=7.77)
     assert result.cif_value_hkd == round(6955.00 * 7.77, 2)

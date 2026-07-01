@@ -126,6 +126,56 @@ def test_poll_gmail_processes_export_email_and_labels_on_success():
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",
 })
+def test_poll_gmail_matches_attachments_by_basename_prefix_not_full_path():
+    # Attachments are (1) listed invoice-first, reversed from the usual order, and
+    # (2) placed under a temp directory whose own path contains the substring "awb"
+    # (e.g. a Windows profile folder like "...\AppData\Local\awbtemp\...").
+    # The OLD heuristic ("awb" in p.lower() over the full path) would have matched
+    # the *invoice* file here because "awb" appears in the directory name, not the
+    # filename — silently feeding the wrong document into export_parser.parse().
+    # The NEW basename-prefix matching must pick correctly regardless of path noise
+    # or attachment order.
+    export_email = TriggerEmail(
+        id="msg4", email_type="EXPORT",
+        body="",
+        attachments=[
+            "/tmp/awbtemp/invoice_xyz123.pdf",
+            "/tmp/awbtemp/awb_xyz123.pdf",
+        ],
+        sender="exports@brinks.com", subject="USA export June",
+    )
+
+    with patch("main.GmailMonitor") as MockMonitor, \
+         patch("main.export_parser.parse", return_value=_export_data()) as mock_parse, \
+         patch("main.tradelink_bot.process_export", return_value="UDR003"), \
+         patch("main.notifier.send_success"), \
+         patch("main.utils.log_csv"), \
+         patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
+
+        mock_monitor = MagicMock()
+        MockMonitor.return_value = mock_monitor
+        mock_monitor.get_trigger_emails.return_value = [export_email]
+
+        from main import poll_gmail
+        poll_gmail()
+
+        mock_parse.assert_called_once_with(
+            "/tmp/awbtemp/awb_xyz123.pdf",
+            "/tmp/awbtemp/invoice_xyz123.pdf",
+            usd_to_hkd=7.77,
+        )
+        mock_monitor.label_processed.assert_called_once_with("msg4")
+
+
+@patch.dict("os.environ", {
+    "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
+    "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
+    "TWILIO_ACCOUNT_SID": "ACfake", "TWILIO_AUTH_TOKEN": "token",
+    "TWILIO_WHATSAPP_FROM": "whatsapp:+1", "TWILIO_WHATSAPP_TO": "whatsapp:+852",
+    "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
+    "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
+    "POLL_INTERVAL_MINUTES": "15",
+})
 def test_poll_gmail_labels_export_email_failed_on_missing_attachment():
     with patch("main.GmailMonitor") as MockMonitor, \
          patch("main.notifier.send_error") as mock_err, \

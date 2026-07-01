@@ -103,12 +103,24 @@ class GmailMonitor:
     def _extract_body(self, msg: dict) -> str:
         payload = msg["payload"]
         if "parts" in payload:
-            for part in payload["parts"]:
-                if part["mimeType"] == "text/plain":
-                    data = part["body"].get("data", "")
-                    return base64.urlsafe_b64decode(data).decode("utf-8", errors="replace")
+            found = self._find_plain_text_part(payload["parts"])
+            if found is not None:
+                return found
         data = payload["body"].get("data", "")
         return base64.urlsafe_b64decode(data).decode("utf-8", errors="replace")
+
+    def _find_plain_text_part(self, parts: list) -> str | None:
+        """Depth-first search for a text/plain part, recursing into any
+        nested multipart parts (e.g. multipart/alternative inside multipart/mixed)."""
+        for part in parts:
+            if part.get("mimeType") == "text/plain":
+                data = part["body"].get("data", "")
+                return base64.urlsafe_b64decode(data).decode("utf-8", errors="replace")
+            if "parts" in part:
+                found = self._find_plain_text_part(part["parts"])
+                if found is not None:
+                    return found
+        return None
 
     def _download_attachments(self, msg: dict) -> list[str]:
         paths = []

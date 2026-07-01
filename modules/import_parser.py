@@ -34,7 +34,7 @@ def parse(email_body: str, usd_to_hkd: float) -> ImportData:
         mawb=format_mawb(mawb_raw),
         hawb=hawb,
         packages=int(packages_raw),
-        quantity_grm=int(float(weight_kg_raw) * 1000),
+        quantity_grm=int(round(float(weight_kg_raw) * 1000)),
         cif_value_hkd=round(float(usd_value_raw.replace(",", "")) * usd_to_hkd, 2),
         ref_number="",  # populated by tradelink_bot.process_import()
     )
