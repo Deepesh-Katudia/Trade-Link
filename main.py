@@ -119,7 +119,7 @@ def poll_gmail() -> None:
                 _safe_call("label email processed", email.id, monitor.label_processed, email.id)
             else:
                 _safe_call("label email failed", email.id, monitor.label_failed, email.id)
-            _safe_call("log CSV row", email.id, utils.log_csv, LOG_PATH, {
+            _safe_call("log CSV row", email.id, lambda: utils.log_csv(LOG_PATH, {
                 "timestamp":     utils.hkt_now(),
                 "type":          email.email_type,
                 "status":        "SUCCESS" if success else "ERROR",
@@ -129,7 +129,7 @@ def poll_gmail() -> None:
                 "value_hkd":     str(value_hkd),
                 "udr":           udr,
                 "error_message": error_msg,
-            })
+            }))
             for path in email.attachments:
                 _safe_call("delete attachment", email.id, Path(path).unlink, missing_ok=True)
 
