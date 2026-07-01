@@ -1,0 +1,11 @@
+playwright==1.44.*
+google-api-python-client==2.*
+google-auth-httplib2
+google-auth-oauthlib
+pdfplumber==0.11.*
+twilio==9.*
+APScheduler==3.*
+python-dotenv==1.*
+requests==2.*
+pytest==8.*
+pytest-mock==3.*
