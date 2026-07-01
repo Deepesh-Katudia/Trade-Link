@@ -1,4 +1,5 @@
 import re
+from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright, Page
 from modules.models import ImportData, ExportData
 
@@ -118,7 +119,9 @@ def _click_save_draft(page: Page) -> None:
 def _wait_for_confirmation(page: Page) -> str:
     page.wait_for_selector(SEL_DRAFT_CONFIRM, timeout=15_000)
     url = page.url
-    return url.split("udr=")[-1] if "udr=" in url else "SAVED"
+    query_params = parse_qs(urlsplit(url).query)
+    udr_values = query_params.get("udr")
+    return udr_values[0] if udr_values else "SAVED"
 
 
 def process_import(username: str, password: str, data: ImportData) -> tuple[str, str]:
