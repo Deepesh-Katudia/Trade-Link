@@ -1,15 +1,20 @@
-from twilio.rest import Client
+import requests
 from modules.utils import hkt_now
+
+# WaSender send-message endpoint — VERIFY exact URL and payload field names
+# against the client's WaSender subscription dashboard/docs before go-live.
+WASENDER_API_URL = "https://www.wasenderapi.com/api/send-message"  # VERIFY
+
+_REQUEST_TIMEOUT_SECONDS = 30
 
 _SUCCESS_TEMPLATE = (
     "✅ Tradelink Draft Saved\n"
     "Type: {form_type}\n"
-    "Ref: {ref}\n"
     "MAWB: {mawb}\n"
     "HAWB: {hawb}\n"
     "Value (HKD): {value_hkd:,.2f}\n"
     "Time: {timestamp} HKT\n"
-    "Please review and submit in Tradelink."
+    "Please review, fill in the Ref number, and submit in Tradelink."
 )
 
 _ERROR_TEMPLATE = (
@@ -24,44 +29,43 @@ _ERROR_TEMPLATE = (
 
 def send_success(
     form_type: str,
-    ref: str,
     mawb: str,
     hawb: str,
     value_hkd: float,
-    account_sid: str,
-    auth_token: str,
-    from_: str,
+    api_key: str,
     to: str,
 ) -> None:
-    body = _SUCCESS_TEMPLATE.format(
+    text = _SUCCESS_TEMPLATE.format(
         form_type=form_type,
-        ref=ref,
         mawb=mawb,
         hawb=hawb,
         value_hkd=value_hkd,
         timestamp=hkt_now(),
     )
-    _send(body, account_sid, auth_token, from_, to)
+    _send(text, api_key, to)
 
 
 def send_error(
     email_type: str,
     reason: str,
     sender: str,
-    account_sid: str,
-    auth_token: str,
-    from_: str,
+    api_key: str,
     to: str,
 ) -> None:
-    body = _ERROR_TEMPLATE.format(
+    text = _ERROR_TEMPLATE.format(
         email_type=email_type,
         reason=reason,
         sender=sender,
         timestamp=hkt_now(),
     )
-    _send(body, account_sid, auth_token, from_, to)
+    _send(text, api_key, to)
 
 
-def _send(body: str, account_sid: str, auth_token: str, from_: str, to: str) -> None:
-    client = Client(account_sid, auth_token)
-    client.messages.create(body=body, from_=from_, to=to)
+def _send(text: str, api_key: str, to: str) -> None:
+    response = requests.post(
+        WASENDER_API_URL,
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={"to": to, "text": text},
+        timeout=_REQUEST_TIMEOUT_SECONDS,
+    )
+    response.raise_for_status()
