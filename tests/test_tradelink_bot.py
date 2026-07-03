@@ -1,28 +1,12 @@
 import pytest
 from unittest.mock import MagicMock, patch
 from modules.tradelink_bot import (
-    _increment_ref, _click_save_draft, _wait_for_confirmation,
+    _click_save_draft, _wait_for_confirmation,
     process_import, process_export, TradeLinkError,
-    FORBIDDEN_BUTTON_TEXTS,
+    FORBIDDEN_BUTTON_TEXTS, IMPORT_SELECTORS, EXPORT_SELECTORS,
+    NEW_IMPORT_FORM_URL, NEW_EXPORT_FORM_URL,
 )
 from modules.models import ImportData, ExportData
-
-
-def test_increment_ref_increments_trailing_number():
-    assert _increment_ref("ZI/IMP/12/26-27") == "ZI/IMP/13/26-27"
-
-
-def test_increment_ref_handles_multi_digit():
-    assert _increment_ref("ZI/IMP/99/26-27") == "ZI/IMP/100/26-27"
-
-
-def test_increment_ref_handles_single_digit():
-    assert _increment_ref("ZI/IMP/1/26-27") == "ZI/IMP/2/26-27"
-
-
-def test_increment_ref_raises_on_unrecognised_format():
-    with pytest.raises(TradeLinkError):
-        _increment_ref("INVALID")
 
 
 @pytest.mark.parametrize("forbidden_text", FORBIDDEN_BUTTON_TEXTS)
@@ -85,18 +69,33 @@ def test_forbidden_button_texts_covers_all_variants():
 
 def test_wait_for_confirmation_extracts_udr_ignoring_trailing_params():
     page = MagicMock()
-    page.url = "https://cloud.tradelinksig.com/scm-tdec-app/cloneform.do?udr=99887&ts=1700000000"
+    page.url = "https://cloud.tradelinksig.com/scm-tdec-app/newform.do?udr=99887&ts=1700000000"
 
-    new_udr = _wait_for_confirmation(page)
-
-    assert new_udr == "99887"
+    assert _wait_for_confirmation(page) == "99887"
 
 
 def test_wait_for_confirmation_falls_back_to_saved_when_udr_absent():
     page = MagicMock()
-    page.url = "https://cloud.tradelinksig.com/scm-tdec-app/cloneform.do?ts=1700000000"
+    page.url = "https://cloud.tradelinksig.com/scm-tdec-app/newform.do?ts=1700000000"
 
     assert _wait_for_confirmation(page) == "SAVED"
+
+
+def test_import_selectors_do_not_include_ref_field():
+    # Ref #1 is entered manually by the owner — the bot must not touch it.
+    assert "ref_number" not in IMPORT_SELECTORS
+    assert set(IMPORT_SELECTORS) == {
+        "flight_number", "arrival_date", "mawb", "hawb",
+        "packages", "quantity_grm", "cif_value_hkd",
+    }
+
+
+def test_export_selectors_do_not_include_customer_ref_field():
+    assert "customer_ref" not in EXPORT_SELECTORS
+    assert set(EXPORT_SELECTORS) == {
+        "mawb", "hawb", "flight_number", "departure_date",
+        "fob_value_hkd", "packages", "quantity_ctm",
+    }
 
 
 def _make_import_data():
@@ -125,24 +124,14 @@ def _make_export_data():
     )
 
 
-def _make_mock_page_for_happy_path(confirmation_url, ref_cell_text="ZI/IMP/12/26-27"):
-    """Builds a MagicMock page that drives process_import/process_export
-    down the happy path: login succeeds, one previous declaration row is
-    found, no forbidden buttons are present, and the confirmation URL
+def _make_mock_page_for_happy_path(confirmation_url):
+    """Mock page that drives process_import/process_export down the happy
+    path: login succeeds, no forbidden buttons present, confirmation URL
     carries the new udr."""
     page = MagicMock()
-
-    row = MagicMock()
-    row.get_attribute.return_value = "555"
-    ref_cell = MagicMock()
-    ref_cell.inner_text.return_value = ref_cell_text
-    row.query_selector.return_value = ref_cell
-    page.query_selector_all.return_value = [row]
-
     absent_btn = MagicMock()
     absent_btn.count.return_value = 0
     page.get_by_text.return_value = absent_btn
-
     page.url = confirmation_url
     return page
 
@@ -156,20 +145,40 @@ def _make_mock_playwright(mock_page):
 
 
 @patch("modules.tradelink_bot.sync_playwright")
-def test_process_import_happy_path_returns_new_udr_and_ref(mock_sync_playwright):
-    confirmation_url = "https://cloud.tradelinksig.com/scm-tdec-app/cloneform.do?udr=99887&ts=1700000000"
+def test_process_import_opens_new_form_and_returns_udr(mock_sync_playwright):
+    confirmation_url = "https://cloud.tradelinksig.com/scm-tdec-app/newform.do?udr=99887"
     mock_page = _make_mock_page_for_happy_path(confirmation_url)
     mock_p, mock_browser = _make_mock_playwright(mock_page)
     mock_sync_playwright.return_value.__enter__.return_value = mock_p
 
-    new_udr, new_ref = process_import("user", "pass", _make_import_data())
+    udr = process_import("user", "pass", _make_import_data())
 
-    assert new_udr == "99887"
-    assert new_ref == "ZI/IMP/13/26-27"
+    assert udr == "99887"
+    goto_urls = [c[0][0] for c in mock_page.goto.call_args_list]
+    assert NEW_IMPORT_FORM_URL in goto_urls
     save_calls = [c for c in mock_page.get_by_text.call_args_list
                   if c[0][0] == "Save to Draft"]
     assert len(save_calls) == 1
     mock_browser.close.assert_called_once()
+
+
+@patch("modules.tradelink_bot.sync_playwright")
+def test_process_import_fills_all_changing_fields_and_no_ref(mock_sync_playwright):
+    confirmation_url = "https://cloud.tradelinksig.com/scm-tdec-app/newform.do?udr=1"
+    mock_page = _make_mock_page_for_happy_path(confirmation_url)
+    mock_p, _ = _make_mock_playwright(mock_page)
+    mock_sync_playwright.return_value.__enter__.return_value = mock_p
+
+    process_import("user", "pass", _make_import_data())
+
+    filled_selectors = {c[0][0] for c in mock_page.fill.call_args_list}
+    # login fields + all 7 import selectors, nothing else
+    for selector in IMPORT_SELECTORS.values():
+        assert selector in filled_selectors
+    filled_values = [c[0][1] for c in mock_page.fill.call_args_list]
+    assert "160-11237763" in filled_values
+    assert "CX256" in filled_values
+    assert "12000" in filled_values
 
 
 @patch("modules.tradelink_bot.sync_playwright")
@@ -186,54 +195,28 @@ def test_process_import_raises_tradelink_error_on_login_failure(mock_sync_playwr
 
 
 @patch("modules.tradelink_bot.sync_playwright")
-def test_process_import_raises_tradelink_error_when_no_previous_declaration(mock_sync_playwright):
-    mock_page = MagicMock()
-    mock_page.query_selector_all.return_value = []
+def test_process_import_closes_browser_when_save_confirmation_fails(mock_sync_playwright):
+    mock_page = _make_mock_page_for_happy_path("https://x/newform.do")
+    mock_page.wait_for_selector.side_effect = Exception("timeout waiting for confirmation")
     mock_p, mock_browser = _make_mock_playwright(mock_page)
     mock_sync_playwright.return_value.__enter__.return_value = mock_p
 
-    with pytest.raises(TradeLinkError):
+    with pytest.raises(Exception):
         process_import("user", "pass", _make_import_data())
 
     mock_browser.close.assert_called_once()
 
 
 @patch("modules.tradelink_bot.sync_playwright")
-def test_process_import_closes_browser_on_selector_mismatch(mock_sync_playwright):
-    mock_page = MagicMock()
-    row = MagicMock()
-    row.get_attribute.return_value = None  # simulates selector mismatch — UDR unreadable
-    mock_page.query_selector_all.return_value = [row]
-    mock_p, mock_browser = _make_mock_playwright(mock_page)
-    mock_sync_playwright.return_value.__enter__.return_value = mock_p
-
-    with pytest.raises(TradeLinkError):
-        process_import("user", "pass", _make_import_data())
-
-    mock_browser.close.assert_called_once()
-
-
-@patch("modules.tradelink_bot.sync_playwright")
-def test_process_export_happy_path_returns_new_udr(mock_sync_playwright):
-    confirmation_url = "https://cloud.tradelinksig.com/scm-tdec-app/cloneform.do?udr=54321"
+def test_process_export_opens_new_form_and_returns_udr(mock_sync_playwright):
+    confirmation_url = "https://cloud.tradelinksig.com/scm-tdec-app/newform.do?udr=54321"
     mock_page = _make_mock_page_for_happy_path(confirmation_url)
     mock_p, mock_browser = _make_mock_playwright(mock_page)
     mock_sync_playwright.return_value.__enter__.return_value = mock_p
 
-    new_udr = process_export("user", "pass", _make_export_data())
+    udr = process_export("user", "pass", _make_export_data())
 
-    assert new_udr == "54321"
-    mock_browser.close.assert_called_once()
-
-
-@patch("modules.tradelink_bot.sync_playwright")
-def test_process_export_raises_tradelink_error_when_no_previous_declaration(mock_sync_playwright):
-    mock_page = MagicMock()
-    mock_page.query_selector_all.return_value = []
-    mock_p, mock_browser = _make_mock_playwright(mock_page)
-    mock_sync_playwright.return_value.__enter__.return_value = mock_p
-
-    with pytest.raises(TradeLinkError):
-        process_export("user", "pass", _make_export_data())
-
+    assert udr == "54321"
+    goto_urls = [c[0][0] for c in mock_page.goto.call_args_list]
+    assert NEW_EXPORT_FORM_URL in goto_urls
     mock_browser.close.assert_called_once()
