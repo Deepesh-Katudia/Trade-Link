@@ -9,7 +9,6 @@ class TradeLinkError(Exception):
 
 # ── URLs ─────────────────────────────────────────────────────────────────────
 LOGIN_URL = "https://app.tradelinksig.com/auth/realms/tradelinkbox/protocol/openid-connect/auth"  # VERIFY
-DASHBOARD_URL = "https://cloud.tradelinksig.com/scm-tdec-app/maint.do"
 # "Create new declaration" entry points — Tradelink pre-fills the static/company
 # fields on a new form from the account profile; the bot fills only the
 # shipment-specific fields below.
