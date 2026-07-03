@@ -107,7 +107,6 @@ def _make_import_data():
         packages=5,
         quantity_grm=12000,
         cif_value_hkd=1000.50,
-        ref_number="",
     )
 
 

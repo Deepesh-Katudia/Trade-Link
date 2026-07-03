@@ -19,7 +19,7 @@ class ImportData:
     packages: int
     quantity_grm: int       # KG × 1000, integer grams
     cif_value_hkd: float    # USD × live rate, rounded 2dp
-    ref_number: str         # "ZI/IMP/13/26-27" — set by tradelink_bot
+    # NOTE: no ref_number — Ref #1 is entered manually by the owner (spec 2026-07-03)
 
 
 @dataclass

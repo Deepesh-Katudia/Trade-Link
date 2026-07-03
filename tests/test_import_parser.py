@@ -56,11 +56,6 @@ def test_parse_converts_usd_to_hkd():
     assert result.cif_value_hkd == round(6955.00 * 7.77, 2)
 
 
-def test_parse_sets_ref_number_to_empty_string():
-    result = parse(SAMPLE_EMAIL, usd_to_hkd=7.77)
-    assert result.ref_number == ""
-
-
 def test_parse_raises_parse_error_for_missing_mawb():
     broken = SAMPLE_EMAIL.replace("MAWB: 16011237763", "")
     with pytest.raises(ParseError) as exc:

@@ -23,7 +23,7 @@ def _import_data():
     return ImportData(
         flight_number="CX660", arrival_date="2026-06-19",
         mawb="160-11237763", hawb="99014671116",
-        packages=1, quantity_grm=4330, cif_value_hkd=54058.45, ref_number="",
+        packages=1, quantity_grm=4330, cif_value_hkd=54058.45,
     )
 
 

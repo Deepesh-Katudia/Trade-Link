@@ -7,7 +7,7 @@ def test_import_data_has_required_fields():
     field_names = {f.name for f in fields(ImportData)}
     assert field_names == {
         "flight_number", "arrival_date", "mawb", "hawb",
-        "packages", "quantity_grm", "cif_value_hkd", "ref_number"
+        "packages", "quantity_grm", "cif_value_hkd"
     }
 
 
@@ -35,7 +35,6 @@ def test_import_data_is_constructible():
         flight_number="CX660", arrival_date="2026-06-19",
         mawb="160-11237763", hawb="99014671116",
         packages=1, quantity_grm=4330, cif_value_hkd=54058.45,
-        ref_number="ZI/IMP/13/26-27",
     )
     assert d.flight_number == "CX660"
 
