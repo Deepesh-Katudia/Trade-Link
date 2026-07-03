@@ -58,11 +58,9 @@ def poll_gmail() -> None:
 
     username = _env("TRADELINK_USERNAME")
     password = _env("TRADELINK_PASSWORD")
-    twilio_cfg = {
-        "account_sid": _env("TWILIO_ACCOUNT_SID"),
-        "auth_token":  _env("TWILIO_AUTH_TOKEN"),
-        "from_":       _env("TWILIO_WHATSAPP_FROM"),
-        "to":          _env("TWILIO_WHATSAPP_TO"),
+    notify_cfg = {
+        "api_key": _env("WASENDER_API_KEY"),
+        "to":      _env("WHATSAPP_TO"),
     }
 
     for email in emails:
@@ -74,10 +72,10 @@ def poll_gmail() -> None:
         try:
             if email.email_type == "IMPORT":
                 data = import_parser.parse(email.body, usd_to_hkd=usd_to_hkd)
-                udr, ref = tradelink_bot.process_import(username, password, data)
+                udr = tradelink_bot.process_import(username, password, data)
                 mawb, hawb, value_hkd = data.mawb, data.hawb, data.cif_value_hkd
                 notifier.send_success(
-                    **twilio_cfg, form_type="IMPORT", ref=ref,
+                    **notify_cfg, form_type="IMPORT",
                     mawb=mawb, hawb=hawb, value_hkd=value_hkd,
                 )
                 success = True
@@ -101,7 +99,7 @@ def poll_gmail() -> None:
                     data.customer_ref, data.mawb, data.hawb, data.fob_value_hkd
                 )
                 notifier.send_success(
-                    **twilio_cfg, form_type="EXPORT", ref=ref,
+                    **notify_cfg, form_type="EXPORT",
                     mawb=mawb, hawb=hawb, value_hkd=value_hkd,
                 )
                 success = True
@@ -111,7 +109,7 @@ def poll_gmail() -> None:
             log.error(f"Failed {email.email_type} email {email.id}: {exc}")
             _safe_call(
                 "send error notification", email.id, notifier.send_error,
-                **twilio_cfg, email_type=email.email_type,
+                **notify_cfg, email_type=email.email_type,
                 reason=error_msg, sender=email.sender,
             )
 

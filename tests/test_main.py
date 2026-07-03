@@ -39,8 +39,7 @@ def _export_data():
 @patch.dict("os.environ", {
     "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
     "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
-    "TWILIO_ACCOUNT_SID": "ACfake", "TWILIO_AUTH_TOKEN": "token",
-    "TWILIO_WHATSAPP_FROM": "whatsapp:+1", "TWILIO_WHATSAPP_TO": "whatsapp:+852",
+    "WASENDER_API_KEY": "wsk_fake", "WHATSAPP_TO": "+85212345678",
     "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",
@@ -48,8 +47,8 @@ def _export_data():
 def test_poll_gmail_processes_import_email_and_labels_on_success():
     with patch("main.GmailMonitor") as MockMonitor, \
          patch("main.import_parser.parse", return_value=_import_data()), \
-         patch("main.tradelink_bot.process_import", return_value=("UDR001", "ZI/IMP/13/26-27")), \
-         patch("main.notifier.send_success"), \
+         patch("main.tradelink_bot.process_import", return_value="UDR001"), \
+         patch("main.notifier.send_success") as mock_success, \
          patch("main.utils.log_csv"), \
          patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
 
@@ -61,13 +60,17 @@ def test_poll_gmail_processes_import_email_and_labels_on_success():
         poll_gmail()
 
         mock_monitor.label_processed.assert_called_once_with("msg1")
+        success_kwargs = mock_success.call_args.kwargs
+        assert success_kwargs["api_key"] == "wsk_fake"
+        assert success_kwargs["to"] == "+85212345678"
+        assert success_kwargs["form_type"] == "IMPORT"
+        assert "ref" not in success_kwargs
 
 
 @patch.dict("os.environ", {
     "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
     "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
-    "TWILIO_ACCOUNT_SID": "ACfake", "TWILIO_AUTH_TOKEN": "token",
-    "TWILIO_WHATSAPP_FROM": "whatsapp:+1", "TWILIO_WHATSAPP_TO": "whatsapp:+852",
+    "WASENDER_API_KEY": "wsk_fake", "WHATSAPP_TO": "+85212345678",
     "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",
@@ -93,8 +96,7 @@ def test_poll_gmail_labels_email_on_parse_error():
 @patch.dict("os.environ", {
     "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
     "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
-    "TWILIO_ACCOUNT_SID": "ACfake", "TWILIO_AUTH_TOKEN": "token",
-    "TWILIO_WHATSAPP_FROM": "whatsapp:+1", "TWILIO_WHATSAPP_TO": "whatsapp:+852",
+    "WASENDER_API_KEY": "wsk_fake", "WHATSAPP_TO": "+85212345678",
     "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",
@@ -120,8 +122,7 @@ def test_poll_gmail_processes_export_email_and_labels_on_success():
 @patch.dict("os.environ", {
     "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
     "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
-    "TWILIO_ACCOUNT_SID": "ACfake", "TWILIO_AUTH_TOKEN": "token",
-    "TWILIO_WHATSAPP_FROM": "whatsapp:+1", "TWILIO_WHATSAPP_TO": "whatsapp:+852",
+    "WASENDER_API_KEY": "wsk_fake", "WHATSAPP_TO": "+85212345678",
     "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",
@@ -170,8 +171,7 @@ def test_poll_gmail_matches_attachments_by_basename_prefix_not_full_path():
 @patch.dict("os.environ", {
     "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
     "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
-    "TWILIO_ACCOUNT_SID": "ACfake", "TWILIO_AUTH_TOKEN": "token",
-    "TWILIO_WHATSAPP_FROM": "whatsapp:+1", "TWILIO_WHATSAPP_TO": "whatsapp:+852",
+    "WASENDER_API_KEY": "wsk_fake", "WHATSAPP_TO": "+85212345678",
     "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",

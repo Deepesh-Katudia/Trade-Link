@@ -10,11 +10,13 @@ This script runs in the background on your Windows PC. Every 15 minutes it check
 
 1. Reads the data from the email or PDF attachments
 2. Logs into Tradelink
-3. Clones your last form and fills in the new details
+3. Creates a new declaration form (Tradelink pre-fills your company details) and fills in the shipment details
 4. Saves the form as a **Draft** (never submits)
 5. Sends you a WhatsApp message with the form details
 
 **You always review and click "Sign & Send" yourself.** The script never submits anything to the government.
+
+**Note:** The bot leaves the Ref number field empty — fill it in yourself when you review the draft.
 
 ---
 
@@ -41,10 +43,8 @@ Copy `.env.example` to `.env` and fill in all values:
 | TRADELINK_PASSWORD | Your Tradelink password |
 | GMAIL_CREDENTIALS_PATH | Path to Google OAuth credentials file |
 | GMAIL_TOKEN_PATH | Leave as default — the script creates this automatically after you approve Gmail access |
-| TWILIO_ACCOUNT_SID | Your Twilio dashboard |
-| TWILIO_AUTH_TOKEN | Your Twilio dashboard |
-| TWILIO_WHATSAPP_FROM | Leave as default (Twilio's WhatsApp sandbox number) unless your developer set up a different Twilio WhatsApp sender |
-| TWILIO_WHATSAPP_TO | Your WhatsApp number (format: whatsapp:+852XXXXXXXX) |
+| WASENDER_API_KEY | Your WaSender dashboard (existing subscription) |
+| WHATSAPP_TO | Your WhatsApp number (format: +852XXXXXXXX) |
 | EXCHANGE_RATE_API_KEY | From https://exchangerate-api.com (free account) |
 | POLL_INTERVAL_MINUTES | How often the script checks Gmail, in minutes — default 15 is fine |
 | IMPORT_SENDER | The email address Import declaration emails come from — pre-filled, only change if your developer says so |
@@ -80,7 +80,6 @@ The script will now start automatically whenever you turn on your PC.
 
 ## Important Notes
 
-- **First time only:** Before running the script for the first time, make sure there is at least one Import declaration and one Export declaration already saved in Tradelink. The script clones the most recent one each time.
 - **If something goes wrong:** You will receive a WhatsApp error message. The original email will still be in your Gmail (labelled `tradelink/failed`) so you can process it manually.
 - **Audit log:** Every declaration (success or error) is logged to `logs/submissions.csv`. You can open this in Excel.
 
