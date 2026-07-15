@@ -23,7 +23,7 @@ def _import_data():
     return ImportData(
         flight_number="CX660", arrival_date="2026-06-19",
         mawb="160-11237763", hawb="99014671116",
-        packages=1, quantity_grm=4330, cif_value_hkd=54058.45,
+        packages=1, quantity_grm=4330, cif_value_usd=6955.00,
     )
 
 
@@ -31,7 +31,7 @@ def _export_data():
     return ExportData(
         mawb="724-88029675", hawb="34053672696",
         flight_number="LX139", departure_date="2026-06-20",
-        fob_value_hkd=78234.00, packages="15 PK",
+        fob_value_usd=10050.00, packages="15 PK",
         customer_ref="DW-INV013", quantity_ctm=42.73,
     )
 
@@ -40,7 +40,6 @@ def _export_data():
     "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
     "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
     "WASENDER_API_KEY": "wsk_fake", "WHATSAPP_TO": "+85212345678",
-    "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",
 })
@@ -49,8 +48,7 @@ def test_poll_gmail_processes_import_email_and_labels_on_success():
          patch("main.import_parser.parse", return_value=_import_data()), \
          patch("main.tradelink_bot.process_import", return_value="UDR001"), \
          patch("main.notifier.send_success") as mock_success, \
-         patch("main.utils.log_csv"), \
-         patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
+         patch("main.utils.log_csv"):
 
         mock_monitor = MagicMock()
         MockMonitor.return_value = mock_monitor
@@ -71,7 +69,6 @@ def test_poll_gmail_processes_import_email_and_labels_on_success():
     "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
     "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
     "WASENDER_API_KEY": "wsk_fake", "WHATSAPP_TO": "+85212345678",
-    "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",
 })
@@ -79,8 +76,7 @@ def test_poll_gmail_labels_email_on_parse_error():
     with patch("main.GmailMonitor") as MockMonitor, \
          patch("main.import_parser.parse", side_effect=ParseError("mawb")), \
          patch("main.notifier.send_error") as mock_err, \
-         patch("main.utils.log_csv"), \
-         patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
+         patch("main.utils.log_csv"):
 
         mock_monitor = MagicMock()
         MockMonitor.return_value = mock_monitor
@@ -97,7 +93,6 @@ def test_poll_gmail_labels_email_on_parse_error():
     "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
     "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
     "WASENDER_API_KEY": "wsk_fake", "WHATSAPP_TO": "+85212345678",
-    "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",
 })
@@ -106,8 +101,7 @@ def test_poll_gmail_processes_export_email_and_labels_on_success():
          patch("main.export_parser.parse", return_value=_export_data()), \
          patch("main.tradelink_bot.process_export", return_value="UDR002"), \
          patch("main.notifier.send_success"), \
-         patch("main.utils.log_csv"), \
-         patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
+         patch("main.utils.log_csv"):
 
         mock_monitor = MagicMock()
         MockMonitor.return_value = mock_monitor
@@ -123,7 +117,6 @@ def test_poll_gmail_processes_export_email_and_labels_on_success():
     "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
     "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
     "WASENDER_API_KEY": "wsk_fake", "WHATSAPP_TO": "+85212345678",
-    "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",
 })
@@ -150,8 +143,7 @@ def test_poll_gmail_matches_attachments_by_basename_prefix_not_full_path():
          patch("main.export_parser.parse", return_value=_export_data()) as mock_parse, \
          patch("main.tradelink_bot.process_export", return_value="UDR003"), \
          patch("main.notifier.send_success"), \
-         patch("main.utils.log_csv"), \
-         patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
+         patch("main.utils.log_csv"):
 
         mock_monitor = MagicMock()
         MockMonitor.return_value = mock_monitor
@@ -163,7 +155,6 @@ def test_poll_gmail_matches_attachments_by_basename_prefix_not_full_path():
         mock_parse.assert_called_once_with(
             "/tmp/awbtemp/awb_xyz123.pdf",
             "/tmp/awbtemp/invoice_xyz123.pdf",
-            usd_to_hkd=7.77,
         )
         mock_monitor.label_processed.assert_called_once_with("msg4")
 
@@ -172,15 +163,13 @@ def test_poll_gmail_matches_attachments_by_basename_prefix_not_full_path():
     "TRADELINK_USERNAME": "user", "TRADELINK_PASSWORD": "pass",
     "GMAIL_CREDENTIALS_PATH": "creds.json", "GMAIL_TOKEN_PATH": "token.json",
     "WASENDER_API_KEY": "wsk_fake", "WHATSAPP_TO": "+85212345678",
-    "EXCHANGE_RATE_API_KEY": "key", "FALLBACK_USD_HKD_RATE": "7.85",
     "IMPORT_SENDER": "hk.djimport@brinks.com", "EXPORT_SUBJECT_KEYWORD": "USA export",
     "POLL_INTERVAL_MINUTES": "15",
 })
 def test_poll_gmail_labels_export_email_failed_on_missing_attachment():
     with patch("main.GmailMonitor") as MockMonitor, \
          patch("main.notifier.send_error") as mock_err, \
-         patch("main.utils.log_csv"), \
-         patch("main.utils.fetch_usd_to_hkd_rate", return_value=7.77):
+         patch("main.utils.log_csv"):
 
         mock_monitor = MagicMock()
         MockMonitor.return_value = mock_monitor

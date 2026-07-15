@@ -37,7 +37,7 @@ def _make_pdfplumber_mock(awb_text: str, inv_text: str):
 def parsed():
     with patch("modules.export_parser.pdfplumber.open",
                side_effect=_make_pdfplumber_mock(SAMPLE_AWB_TEXT, SAMPLE_INV_TEXT)):
-        return parse("awb_doc.pdf", "invoice_doc.pdf", usd_to_hkd=7.77)
+        return parse("awb_doc.pdf", "invoice_doc.pdf")
 
 
 def test_parse_extracts_mawb_with_dash(parsed):
@@ -56,8 +56,8 @@ def test_parse_converts_departure_date_to_iso(parsed):
     assert parsed.departure_date == "2026-06-20"
 
 
-def test_parse_converts_fob_value_to_hkd(parsed):
-    assert parsed.fob_value_hkd == round(10050.00 * 7.77, 2)
+def test_parse_keeps_fob_value_usd(parsed):
+    assert parsed.fob_value_usd == 10050.00
 
 
 def test_parse_extracts_packages_with_pk_suffix(parsed):
@@ -77,7 +77,7 @@ def test_parse_raises_on_missing_mawb():
     with patch("modules.export_parser.pdfplumber.open",
                side_effect=_make_pdfplumber_mock(broken_awb, SAMPLE_INV_TEXT)):
         with pytest.raises(ParseError) as exc:
-            parse("awb.pdf", "invoice.pdf", usd_to_hkd=7.77)
+            parse("awb.pdf", "invoice.pdf")
     assert exc.value.field_name == "mawb"
 
 
@@ -86,7 +86,7 @@ def test_parse_raises_on_missing_customer_ref():
     with patch("modules.export_parser.pdfplumber.open",
                side_effect=_make_pdfplumber_mock(SAMPLE_AWB_TEXT, broken_inv)):
         with pytest.raises(ParseError) as exc:
-            parse("awb.pdf", "invoice.pdf", usd_to_hkd=7.77)
+            parse("awb.pdf", "invoice.pdf")
     assert exc.value.field_name == "customer_ref"
 
 
@@ -95,5 +95,5 @@ def test_parse_raises_on_missing_quantity_ctm():
     with patch("modules.export_parser.pdfplumber.open",
                side_effect=_make_pdfplumber_mock(SAMPLE_AWB_TEXT, broken_inv)):
         with pytest.raises(ParseError) as exc:
-            parse("awb.pdf", "invoice.pdf", usd_to_hkd=7.77)
+            parse("awb.pdf", "invoice.pdf")
     assert exc.value.field_name == "quantity_ctm"

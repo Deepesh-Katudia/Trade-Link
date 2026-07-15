@@ -86,7 +86,7 @@ def test_import_selectors_do_not_include_ref_field():
     assert "ref_number" not in IMPORT_SELECTORS
     assert set(IMPORT_SELECTORS) == {
         "flight_number", "arrival_date", "mawb", "hawb",
-        "packages", "quantity_grm", "cif_value_hkd",
+        "packages", "quantity_grm", "cif_value_usd",
     }
 
 
@@ -94,7 +94,7 @@ def test_export_selectors_do_not_include_customer_ref_field():
     assert "customer_ref" not in EXPORT_SELECTORS
     assert set(EXPORT_SELECTORS) == {
         "mawb", "hawb", "flight_number", "departure_date",
-        "fob_value_hkd", "packages", "quantity_ctm",
+        "fob_value_usd", "packages", "quantity_ctm",
     }
 
 
@@ -106,7 +106,7 @@ def _make_import_data():
         hawb="HAWB123",
         packages=5,
         quantity_grm=12000,
-        cif_value_hkd=1000.50,
+        cif_value_usd=1000.50,
     )
 
 
@@ -116,7 +116,7 @@ def _make_export_data():
         hawb="HAWB456",
         flight_number="CX257",
         departure_date="2026-07-02",
-        fob_value_hkd=2000.75,
+        fob_value_usd=2000.75,
         packages="15 PK",
         customer_ref="DW-INV013",
         quantity_ctm=15.5,

@@ -18,7 +18,7 @@ class ImportData:
     hawb: str
     packages: int
     quantity_grm: int       # KG × 1000, integer grams
-    cif_value_hkd: float    # USD × live rate, rounded 2dp
+    cif_value_usd: float    # USD from email; Tradelink form converts to HKD
     # NOTE: no ref_number — Ref #1 is entered manually by the owner (spec 2026-07-03)
 
 
@@ -28,7 +28,7 @@ class ExportData:
     hawb: str
     flight_number: str
     departure_date: str     # YYYY-MM-DD
-    fob_value_hkd: float    # USD × live rate, rounded 2dp
+    fob_value_usd: float    # USD from PDF; Tradelink form converts to HKD
     packages: str           # "15 PK"
     customer_ref: str       # "DW-INV013"
     quantity_ctm: float

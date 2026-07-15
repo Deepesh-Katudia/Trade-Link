@@ -16,7 +16,7 @@ def test_send_success_posts_to_wasender_with_bearer_auth(post_mock):
         form_type="IMPORT",
         mawb="160-11237763",
         hawb="99014671116",
-        value_hkd=54058.45,
+        value_usd=54058.45,
         api_key="wsk_test_key",
         to="+85212345678",
     )
@@ -32,7 +32,7 @@ def test_send_success_body_contains_required_fields(post_mock):
         form_type="EXPORT",
         mawb="724-88029675",
         hawb="34053672696",
-        value_hkd=78234.00,
+        value_usd=78234.00,
         api_key="wsk_test_key",
         to="+85212345678",
     )
@@ -65,7 +65,7 @@ def test_send_success_includes_hkt_timestamp(post_mock):
     with patch("modules.notifier.hkt_now", return_value="2026-07-03 14:32:05"):
         send_success(
             form_type="IMPORT", mawb="160-11237763",
-            hawb="99014671116", value_hkd=100.0,
+            hawb="99014671116", value_usd=100.0,
             api_key="k", to="+1",
         )
     text = post_mock.call_args.kwargs["json"]["text"]

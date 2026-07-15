@@ -45,11 +45,9 @@ Copy `.env.example` to `.env` and fill in all values:
 | GMAIL_TOKEN_PATH | Leave as default — the script creates this automatically after you approve Gmail access |
 | WASENDER_API_KEY | Your WaSender dashboard (existing subscription) |
 | WHATSAPP_TO | Your WhatsApp number (format: +852XXXXXXXX) |
-| EXCHANGE_RATE_API_KEY | From https://exchangerate-api.com (free account) |
 | POLL_INTERVAL_MINUTES | How often the script checks Gmail, in minutes — default 15 is fine |
 | IMPORT_SENDER | The email address Import declaration emails come from — pre-filled, only change if your developer says so |
 | EXPORT_SUBJECT_KEYWORD | The subject-line keyword that identifies Export emails — pre-filled, only change if your developer says so |
-| FALLBACK_USD_HKD_RATE | Backup exchange rate used only if the live rate lookup fails — pre-filled, no need to change |
 
 ### Step 4: Authorise Gmail (one time only)
 Run:

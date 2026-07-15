@@ -1,28 +1,17 @@
 import csv
-import requests
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 _HKT = ZoneInfo("Asia/Hong_Kong")
-_EXCHANGE_API_URL = "https://v6.exchangerate-api.com/v6/{key}/pair/USD/HKD"
 _CSV_FIELDNAMES = [
     "timestamp", "type", "status", "ref_number",
-    "mawb", "hawb", "value_hkd", "udr", "error_message",
+    "mawb", "hawb", "value_usd", "udr", "error_message",
 ]
 
 
 def hkt_now() -> str:
     return datetime.now(_HKT).strftime("%Y-%m-%d %H:%M:%S")
-
-
-def fetch_usd_to_hkd_rate(api_key: str, fallback_rate: float) -> float:
-    try:
-        resp = requests.get(_EXCHANGE_API_URL.format(key=api_key), timeout=10)
-        resp.raise_for_status()
-        return float(resp.json()["conversion_rate"])
-    except Exception:
-        return fallback_rate
 
 
 def format_mawb(raw: str) -> str:

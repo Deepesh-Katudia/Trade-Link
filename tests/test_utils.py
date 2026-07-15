@@ -1,9 +1,8 @@
 import csv
 import pytest
 from pathlib import Path
-from unittest.mock import patch, Mock
 
-from modules.utils import fetch_usd_to_hkd_rate, format_mawb, convert_date, log_csv, hkt_now
+from modules.utils import format_mawb, convert_date, log_csv, hkt_now
 
 
 def test_format_mawb_inserts_dash_after_3_digits():
@@ -30,36 +29,12 @@ def test_convert_date_single_digit_day_month():
     assert convert_date("01/01/2026") == "2026-01-01"
 
 
-def test_fetch_usd_to_hkd_returns_live_rate():
-    mock_resp = Mock()
-    mock_resp.json.return_value = {"conversion_rate": 7.82}
-    mock_resp.raise_for_status.return_value = None
-    with patch("modules.utils.requests.get", return_value=mock_resp):
-        rate = fetch_usd_to_hkd_rate("fake_key", fallback_rate=7.85)
-    assert rate == 7.82
-
-
-def test_fetch_usd_to_hkd_returns_fallback_on_network_error():
-    with patch("modules.utils.requests.get", side_effect=ConnectionError("timeout")):
-        rate = fetch_usd_to_hkd_rate("fake_key", fallback_rate=7.85)
-    assert rate == 7.85
-
-
-def test_fetch_usd_to_hkd_returns_fallback_on_bad_json():
-    mock_resp = Mock()
-    mock_resp.raise_for_status.return_value = None
-    mock_resp.json.side_effect = ValueError("bad json")
-    with patch("modules.utils.requests.get", return_value=mock_resp):
-        rate = fetch_usd_to_hkd_rate("fake_key", fallback_rate=7.85)
-    assert rate == 7.85
-
-
 def test_log_csv_creates_file_with_header(tmp_path):
     log_file = tmp_path / "submissions.csv"
     log_csv(log_file, {
         "timestamp": "2026-06-19 14:32:05", "type": "IMPORT", "status": "SUCCESS",
         "ref_number": "ZI/IMP/13/26-27", "mawb": "160-11237763",
-        "hawb": "99014671116", "value_hkd": "54058.45",
+        "hawb": "99014671116", "value_usd": "54058.45",
         "udr": "TL001", "error_message": "",
     })
     assert log_file.exists()

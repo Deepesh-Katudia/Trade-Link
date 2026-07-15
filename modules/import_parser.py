@@ -19,7 +19,7 @@ def _extract(body: str, pattern: str, field_name: str) -> str:
     return m.group(1).strip()
 
 
-def parse(email_body: str, usd_to_hkd: float) -> ImportData:
+def parse(email_body: str) -> ImportData:
     flight_raw =     _extract(email_body, PATTERN_FLIGHT,       "flight_number")
     arrival_raw =    _extract(email_body, PATTERN_ARRIVAL_DATE, "arrival_date")
     mawb_raw =       _extract(email_body, PATTERN_MAWB,         "mawb")
@@ -35,5 +35,5 @@ def parse(email_body: str, usd_to_hkd: float) -> ImportData:
         hawb=hawb,
         packages=int(packages_raw),
         quantity_grm=int(round(float(weight_kg_raw) * 1000)),
-        cif_value_hkd=round(float(usd_value_raw.replace(",", "")) * usd_to_hkd, 2),
+        cif_value_usd=round(float(usd_value_raw.replace(",", "")), 2),
     )

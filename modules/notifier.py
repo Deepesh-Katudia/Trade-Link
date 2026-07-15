@@ -12,7 +12,7 @@ _SUCCESS_TEMPLATE = (
     "Type: {form_type}\n"
     "MAWB: {mawb}\n"
     "HAWB: {hawb}\n"
-    "Value (HKD): {value_hkd:,.2f}\n"
+    "Value (USD): {value_usd:,.2f}\n"
     "Time: {timestamp} HKT\n"
     "Please review, fill in the Ref number, and submit in Tradelink."
 )
@@ -31,7 +31,7 @@ def send_success(
     form_type: str,
     mawb: str,
     hawb: str,
-    value_hkd: float,
+    value_usd: float,
     api_key: str,
     to: str,
 ) -> None:
@@ -39,7 +39,7 @@ def send_success(
         form_type=form_type,
         mawb=mawb,
         hawb=hawb,
-        value_hkd=value_hkd,
+        value_usd=value_usd,
         timestamp=hkt_now(),
     )
     _send(text, api_key, to)

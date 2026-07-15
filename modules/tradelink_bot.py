@@ -29,7 +29,7 @@ IMPORT_SELECTORS = {
     "hawb":          "#hawbNo",          # VERIFY
     "packages":      "#numPackages",     # VERIFY
     "quantity_grm":  "#quantity",        # VERIFY
-    "cif_value_hkd": "#cifValue",        # VERIFY
+    "cif_value_usd": "#cifValue",        # VERIFY
 }
 
 # ── Export Form 2 changing fields — VERIFY against live new form ─────────────
@@ -39,7 +39,7 @@ EXPORT_SELECTORS = {
     "hawb":           "#hawbNo",         # VERIFY
     "flight_number":  "#flightNo",       # VERIFY
     "departure_date": "#departureDate",  # VERIFY
-    "fob_value_hkd":  "#fobValue",       # VERIFY
+    "fob_value_usd":  "#fobValue",       # VERIFY
     "packages":       "#numPackages",    # VERIFY
     "quantity_ctm":   "#quantity",       # VERIFY
 }
@@ -107,7 +107,7 @@ def process_import(username: str, password: str, data: ImportData) -> str:
                 "hawb":          data.hawb,
                 "packages":      str(data.packages),
                 "quantity_grm":  str(data.quantity_grm),
-                "cif_value_hkd": str(data.cif_value_hkd),
+                "cif_value_usd": str(data.cif_value_usd),
             })
         finally:
             browser.close()
@@ -125,7 +125,7 @@ def process_export(username: str, password: str, data: ExportData) -> str:
                 "hawb":           data.hawb,
                 "flight_number":  data.flight_number,
                 "departure_date": data.departure_date,
-                "fob_value_hkd":  str(data.fob_value_hkd),
+                "fob_value_usd":  str(data.fob_value_usd),
                 "packages":       data.packages,
                 "quantity_ctm":   str(data.quantity_ctm),
             })

@@ -51,10 +51,6 @@ def poll_gmail() -> None:
         return
 
     log.info(f"Found {len(emails)} trigger email(s)")
-    usd_to_hkd = utils.fetch_usd_to_hkd_rate(
-        api_key=_env("EXCHANGE_RATE_API_KEY"),
-        fallback_rate=float(_env("FALLBACK_USD_HKD_RATE")),
-    )
 
     username = _env("TRADELINK_USERNAME")
     password = _env("TRADELINK_PASSWORD")
@@ -66,17 +62,17 @@ def poll_gmail() -> None:
     for email in emails:
         success = False
         ref = mawb = hawb = udr = ""
-        value_hkd = 0.0
+        value_usd = 0.0
         error_msg = ""
 
         try:
             if email.email_type == "IMPORT":
-                data = import_parser.parse(email.body, usd_to_hkd=usd_to_hkd)
+                data = import_parser.parse(email.body)
                 udr = tradelink_bot.process_import(username, password, data)
-                mawb, hawb, value_hkd = data.mawb, data.hawb, data.cif_value_hkd
+                mawb, hawb, value_usd = data.mawb, data.hawb, data.cif_value_usd
                 notifier.send_success(
                     **notify_cfg, form_type="IMPORT",
-                    mawb=mawb, hawb=hawb, value_hkd=value_hkd,
+                    mawb=mawb, hawb=hawb, value_usd=value_usd,
                 )
                 success = True
 
@@ -93,14 +89,14 @@ def poll_gmail() -> None:
                     (p for p in email.attachments if Path(p).name.startswith("invoice_")),
                     email.attachments[1],
                 )
-                data = export_parser.parse(awb_pdf, inv_pdf, usd_to_hkd=usd_to_hkd)
+                data = export_parser.parse(awb_pdf, inv_pdf)
                 udr = tradelink_bot.process_export(username, password, data)
-                ref, mawb, hawb, value_hkd = (
-                    data.customer_ref, data.mawb, data.hawb, data.fob_value_hkd
+                ref, mawb, hawb, value_usd = (
+                    data.customer_ref, data.mawb, data.hawb, data.fob_value_usd
                 )
                 notifier.send_success(
                     **notify_cfg, form_type="EXPORT",
-                    mawb=mawb, hawb=hawb, value_hkd=value_hkd,
+                    mawb=mawb, hawb=hawb, value_usd=value_usd,
                 )
                 success = True
 
@@ -125,7 +121,7 @@ def poll_gmail() -> None:
                 "ref_number":    ref,
                 "mawb":          mawb,
                 "hawb":          hawb,
-                "value_hkd":     str(value_hkd),
+                "value_usd":     str(value_usd),
                 "udr":           udr,
                 "error_message": error_msg,
             }))
