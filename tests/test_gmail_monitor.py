@@ -2,6 +2,7 @@ import base64
 import json
 import pytest
 from unittest.mock import MagicMock, patch, mock_open, call
+from google.auth.exceptions import RefreshError
 from modules.gmail_monitor import GmailMonitor, _LABEL_PROCESSED, _LABEL_FAILED
 
 
@@ -340,3 +341,66 @@ def test_ensure_labels_creates_missing_labels(tmp_path):
         m = GmailMonitor(creds_path, token_path, "brinks@test.com", "USA export")
         assert _LABEL_PROCESSED in m._label_ids
         assert _LABEL_FAILED in m._label_ids
+
+
+def _auth_patches(saved_creds):
+    """Patch the auth collaborators, seeding the token file with saved_creds."""
+    return (
+        patch("modules.gmail_monitor.Path"),
+        patch("modules.gmail_monitor.Credentials"),
+        patch("modules.gmail_monitor.InstalledAppFlow"),
+        patch("modules.gmail_monitor.build"),
+    )
+
+
+def _expired_creds():
+    creds = MagicMock()
+    creds.valid = False
+    creds.expired = True
+    creds.refresh_token = "stale_refresh_token"
+    creds.to_json.return_value = "{}"
+    return creds
+
+
+def test_revoked_refresh_token_falls_back_to_browser_consent_flow(tmp_path):
+    """A refresh token revoked by Google (routine while the OAuth app is in
+    'Testing' status, where refresh tokens die after 7 days) must trigger a new
+    consent flow rather than crashing the poll cycle."""
+    p_path, p_creds, p_flow, p_build = _auth_patches(None)
+    with p_path as mock_path_cls, p_creds as mock_creds_cls, \
+         p_flow as mock_flow_cls, p_build, patch("builtins.open", mock_open()):
+
+        mock_path_cls.return_value.exists.return_value = True
+        stale = _expired_creds()
+        stale.refresh.side_effect = RefreshError("Token has been expired or revoked.")
+        mock_creds_cls.from_authorized_user_file.return_value = stale
+
+        fresh = MagicMock(valid=True)
+        fresh.to_json.return_value = '{"token": "fresh"}'
+        mock_flow_cls.from_client_secrets_file.return_value.run_local_server.return_value = fresh
+
+        m = GmailMonitor.__new__(GmailMonitor)
+        m._credentials_path = str(tmp_path / "creds.json")
+        m._token_path = str(tmp_path / "token.json")
+        m._authenticate()
+
+        mock_flow_cls.from_client_secrets_file.return_value.run_local_server.assert_called_once()
+
+
+def test_live_refresh_token_is_reused_without_browser_flow(tmp_path):
+    p_path, p_creds, p_flow, p_build = _auth_patches(None)
+    with p_path as mock_path_cls, p_creds as mock_creds_cls, \
+         p_flow as mock_flow_cls, p_build, patch("builtins.open", mock_open()):
+
+        mock_path_cls.return_value.exists.return_value = True
+        creds = _expired_creds()
+        creds.refresh.return_value = None
+        mock_creds_cls.from_authorized_user_file.return_value = creds
+
+        m = GmailMonitor.__new__(GmailMonitor)
+        m._credentials_path = str(tmp_path / "creds.json")
+        m._token_path = str(tmp_path / "token.json")
+        m._authenticate()
+
+        creds.refresh.assert_called_once()
+        mock_flow_cls.from_client_secrets_file.assert_not_called()

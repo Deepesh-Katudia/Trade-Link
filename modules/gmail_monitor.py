@@ -3,6 +3,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -35,16 +36,25 @@ class GmailMonitor:
         if Path(self._token_path).exists():
             creds = Credentials.from_authorized_user_file(self._token_path, SCOPES)
         if not creds or not creds.valid:
-            if creds and creds.expired and creds.refresh_token:
-                creds.refresh(Request())
-            else:
-                flow = InstalledAppFlow.from_client_secrets_file(
-                    self._credentials_path, SCOPES
-                )
-                creds = flow.run_local_server(port=0)
+            creds = self._refresh_or_authorize(creds)
             with open(self._token_path, "w") as f:
                 f.write(creds.to_json())
         return build("gmail", "v1", credentials=creds)
+
+    def _refresh_or_authorize(self, creds):
+        """Refresh the saved token, falling back to a full browser consent flow
+        if the refresh token is expired or revoked. Google expires refresh tokens
+        after 7 days while the OAuth app is in 'Testing' publishing status."""
+        if creds and creds.expired and creds.refresh_token:
+            try:
+                creds.refresh(Request())
+                return creds
+            except RefreshError:
+                pass
+        flow = InstalledAppFlow.from_client_secrets_file(
+            self._credentials_path, SCOPES
+        )
+        return flow.run_local_server(port=0)
 
     def _ensure_labels(self) -> dict:
         existing = self._service.users().labels().list(userId="me").execute()
